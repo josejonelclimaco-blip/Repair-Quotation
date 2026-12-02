@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -362,7 +362,7 @@ const DEFAULT_SETTINGS = {
   address:"National Road, Dampol 1st, Pulilan, Bulacan",
   contact:"",
   prefix:"PEMR-Q",
-  vatRate:12, validity:15, vatMode:"exclusive",
+  vatRate:12, validity:15, vatMode:"none",
   terms:[
     "All prices are in Philippine Peso (PHP) and valid for the period stated above.",
     "Parts prices are subject to change depending on supplier availability at the time of purchase.",
@@ -590,8 +590,6 @@ function renderTotals(){
     <div><span>Other charges</span><b>${peso(c.other)}</b></div>
     <div><span>Gross amount</span><b>${peso(c.gross)}</b></div>`;
   if(c.disc) h+=`<div><span>Less: discount${cur.discType==="pct"?" ("+n2(cur.discount)+"%)":""}</span><b>(${peso(c.disc)})</b></div>`;
-  if(cur.vatMode==="exclusive") h+=`<div><span>Net of VAT</span><b>${peso(c.net)}</b></div><div><span>Add: VAT ${rate}%</span><b>${peso(c.vat)}</b></div>`;
-  if(cur.vatMode==="inclusive") h+=`<div><span>VATable sales</span><b>${peso(c.vatable)}</b></div><div><span>VAT ${rate}% (included)</span><b>${peso(c.vat)}</b></div>`;
   h+=`<div class="grand"><span>TOTAL AMOUNT</span><span>${peso(c.total)}</span></div><div class="muted" style="border:none;font-size:11px;font-style:italic">${esc(amountInWords(c.total))}</div>`;
   $("totalsBox").innerHTML=h;
 }
@@ -631,8 +629,6 @@ function printQuote(q,mode){
   const terms=(q.terms||"").split("\n").map(t=>t.trim()).filter(Boolean);
   let tot=`<tr><td>Gross amount</td><td class="num">${num(c.gross)}</td></tr>`;
   if(c.disc) tot+=`<tr><td>Less: discount${q.discType==="pct"?" ("+n2(q.discount)+"%)":""}</td><td class="num">(${num(c.disc)})</td></tr>`;
-  if(q.vatMode==="exclusive") tot+=`<tr><td>Net of VAT</td><td class="num">${num(c.net)}</td></tr><tr><td>Add: VAT ${s.vatRate}%</td><td class="num">${num(c.vat)}</td></tr>`;
-  if(q.vatMode==="inclusive") tot+=`<tr><td>VATable sales</td><td class="num">${num(c.vatable)}</td></tr><tr><td>VAT ${s.vatRate}% (included)</td><td class="num">${num(c.vat)}</td></tr>`;
   tot+=`<tr class="g"><td>TOTAL AMOUNT (PHP)</td><td class="num">${num(c.total)}</td></tr>`;
   $("printArea").innerHTML=`<div class="pq">
    <div class="hd"><div class="lg">BB</div><div><div class="co">${esc(s.company)}</div><div class="dv">${esc(s.division)}</div><div class="ad">${esc(s.address)}${s.contact?" · "+esc(s.contact):""}</div></div></div>
