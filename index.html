@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PEMR External Repair Quotations</title>
+<!-- Firebase (compat SDK) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --maroon:#7A1F2B; --maroon-d:#5a1620; --maroon-l:#9b3341;
+  --gold:#C9A227; --gold-l:#f3e7bd;
+  --bg:#f5f2ee; --card:#fff; --ink:#222; --muted:#6b6b6b; --line:#e2dcd4;
+  --ok:#2e7d32; --warn:#b26a00; --bad:#b71c1c; --info:#1f5f8b;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button{font-family:inherit}
+header.top{background:var(--maroon);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:4px solid var(--gold)}
+header.top .logo{width:42px;height:42px;border-radius:50%;background:var(--gold);color:var(--maroon);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:18px}
+header.top h1{font-size:18px;margin:0}
+header.top .sub{font-size:12px;opacity:.85}
+header.top .spacer{flex:1}
+.pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:bold}
+.mode-online{background:#e8f5e9;color:var(--ok)}
+.mode-local{background:#fff3e0;color:var(--warn)}
+nav.tabs{display:flex;gap:4px;padding:0 18px;background:var(--maroon-d);flex-wrap:wrap}
+nav.tabs button{background:none;border:none;color:#f0e6e6;padding:11px 16px;cursor:pointer;font-size:14px;border-bottom:3px solid transparent}
+nav.tabs button.active{color:#fff;border-bottom-color:var(--gold);font-weight:bold}
+main{padding:18px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px;color:var(--maroon)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:bold;color:var(--maroon);margin-top:4px}
+.kpi .s{font-size:11px;color:var(--muted);margin-top:2px}
+.btn{background:var(--maroon);color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:13px}
+.btn:hover{background:var(--maroon-l)}
+.btn.gold{background:var(--gold);color:#3a2a00}
+.btn.ghost{background:#fff;color:var(--maroon);border:1px solid var(--maroon)}
+.btn.small{padding:5px 9px;font-size:12px}
+.btn.danger{background:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:800px){.g2,.g3,.g4{grid-template-columns:1fr}}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #cfc7bd;border-radius:6px;font-family:inherit;font-size:13px;background:#fff}
+textarea{resize:vertical;min-height:60px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+table.list{width:100%;border-collapse:collapse;font-size:13px}
+table.list th{background:var(--maroon);color:#fff;text-align:left;padding:8px;font-weight:bold;white-space:nowrap}
+table.list td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.list tr:hover td{background:#fbf8f2}
+.num{text-align:right;white-space:nowrap}
+.tablewrap{overflow-x:auto}
+.st{display:inline-block;padding:3px 9px;border-radius:10px;font-size:11px;font-weight:bold;white-space:nowrap}
+.st-Draft{background:#eceff1;color:#455a64}
+.st-Sent{background:#e3f2fd;color:var(--info)}
+.st-Approved{background:#e8f5e9;color:var(--ok)}
+.st-Rejected{background:#ffebee;color:var(--bad)}
+.st-Expired{background:#fff3e0;color:var(--warn)}
+.st-Converted{background:var(--gold-l);color:#6b5200}
+.muted{color:var(--muted)}
+.items th{background:#f3ece3;color:var(--maroon);padding:6px;font-size:12px;text-align:left}
+.items td{padding:4px;border-bottom:1px solid var(--line)}
+.items input{padding:6px}
+.items .amt{text-align:right;font-weight:bold;white-space:nowrap;padding-right:8px}
+.sec-title{display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px}
+.sec-title h3{margin:0;font-size:14px;color:var(--maroon)}
+.totals{max-width:420px;margin-left:auto}
+.totals div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
+.totals .grand{font-size:17px;font-weight:bold;color:var(--maroon);border-bottom:3px double var(--maroon)}
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:13px}
+.banner.warn{background:#fff3e0;border:1px solid #ffcc80;color:#7a4a00}
+.lockbar{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal-bg.show{display:flex}
+.modal{background:#fff;border-radius:10px;padding:18px;width:100%;max-width:560px;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px;color:var(--maroon)}
+.toast{position:fixed;bottom:18px;right:18px;background:#333;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.3s;z-index:60;font-size:13px}
+.toast.show{opacity:1}
+.bar{height:10px;background:#eee;border-radius:5px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--gold)}
+.hidden{display:none!important}
+.view-only input,.view-only select,.view-only textarea{background:#f7f5f2}
+
+/* ---------- PRINT ---------- */
+#printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm 12mm 14mm}
+  body{background:#fff;font-size:11pt}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+}
+.pq{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt}
+.pq .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #7A1F2B;padding-bottom:8px}
+.pq .hd .lg{width:54px;height:54px;border-radius:50%;background:#7A1F2B;color:#C9A227;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pq .hd .co{font-size:16pt;font-weight:bold;color:#7A1F2B}
+.pq .hd .dv{font-size:11pt;font-weight:bold}
+.pq .hd .ad{font-size:10pt;color:#444}
+.pq .gold{height:3px;background:#C9A227;margin:2px 0 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pq h2{text-align:center;font-size:15pt;letter-spacing:2px;margin:6px 0 10px;color:#7A1F2B}
+.pq table{width:100%;border-collapse:collapse}
+.pq .info td{padding:3px 6px;font-size:10.5pt;vertical-align:top}
+.pq .info td.k{font-weight:bold;width:110px;white-space:nowrap}
+.pq .box{border:1px solid #999;padding:6px 8px;margin:8px 0;font-size:10.5pt}
+.pq .it th{background:#7A1F2B;color:#fff;padding:5px;font-size:10pt;border:1px solid #7A1F2B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pq .it td{border:1px solid #bbb;padding:4px 5px;font-size:10.5pt;vertical-align:top}
+.pq .it .sh td{background:#f3ece3;font-weight:bold;color:#7A1F2B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pq .tot{width:300px;margin-left:auto;margin-top:6px}
+.pq .tot td{padding:3px 6px;font-size:10.5pt}
+.pq .tot .g td{font-weight:bold;font-size:12pt;border-top:2px solid #7A1F2B;color:#7A1F2B}
+.pq .words{font-size:10pt;font-style:italic;margin-top:6px}
+.pq .terms{font-size:9.5pt;margin-top:8px}
+.pq .terms ol{margin:4px 0 0 18px;padding:0}
+.pq .sig{display:flex;justify-content:space-between;gap:14px;margin-top:22px;page-break-inside:avoid}
+.pq .sig>div{flex:1;font-size:10pt}
+.pq .sig .ln{border-top:1px solid #000;margin-top:30px;padding-top:2px;font-weight:bold;text-align:center}
+.pq .sig .tt{text-align:center;font-size:9.5pt}
+.pq .conf{border:1px solid #999;padding:8px;margin-top:16px;font-size:10pt;page-break-inside:avoid}
+.pq .ft{margin-top:10px;font-size:8.5pt;color:#666;text-align:center;border-top:1px solid #ccc;padding-top:4px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo">BB</div>
+  <div>
+    <h1>External Repair Quotation System</h1>
+    <div class="sub">Bigben Group of Companies · PEMR Motorpool Division</div>
+  </div>
+  <div class="spacer"></div>
+  <span id="modePill" class="pill mode-local">Local mode</span>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="dash" class="active">Dashboard</button>
+  <button data-tab="list">Quotations</button>
+  <button data-tab="edit">+ New Quotation</button>
+  <button data-tab="cust">Customers</button>
+  <button data-tab="set">Settings</button>
+</nav>
+
+<main>
+  <div id="localBanner" class="banner warn hidden">
+    <b>Local mode:</b> Firebase is not configured, so quotations are saved in this browser only. Fill in <code>FIREBASE_CONFIG</code> in index.html to share data across devices.
+  </div>
+  <div class="lockbar">
+    <span id="lockState">🔒 View only</span>
+    <span class="spacer" style="flex:1"></span>
+    <button class="btn small gold" id="lockBtn">Unlock editing</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="tab-dash">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid g2">
+      <div class="card"><h2>By status</h2><div id="byStatus"></div></div>
+      <div class="card"><h2>Top customers (quoted value)</h2><div id="byCustomer"></div></div>
+    </div>
+    <div class="card"><h2>Needs follow-up</h2><div class="tablewrap" id="followUp"></div></div>
+  </section>
+
+  <!-- LIST -->
+  <section id="tab-list" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <input id="fSearch" placeholder="Search quote no., customer, unit, plate…" style="flex:2;min-width:200px">
+        <select id="fStatus" style="flex:1;min-width:130px"><option value="">All statuses</option></select>
+        <select id="fCust" style="flex:1;min-width:150px"><option value="">All customers</option></select>
+        <input id="fFrom" type="date" style="flex:1;min-width:130px" title="From">
+        <input id="fTo" type="date" style="flex:1;min-width:130px" title="To">
+        <button class="btn ghost small" id="csvBtn">Export CSV</button>
+      </div>
+      <div class="tablewrap" id="listTable"></div>
+    </div>
+  </section>
+
+  <!-- EDITOR -->
+  <section id="tab-edit" class="hidden">
+    <div class="card" id="editorCard">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 id="edTitle" style="margin:0">New Quotation</h2>
+        <div class="row">
+          <button class="btn ghost small" id="edPrint">🖨 Print / PDF</button>
+          <button class="btn ghost small" id="edDup">Duplicate</button>
+          <button class="btn danger small" id="edDel">Delete</button>
+          <button class="btn gold" id="edSave">💾 Save</button>
+        </div>
+      </div>
+      <div class="grid g4">
+        <div><label>Quotation No.</label><input id="q_no"></div>
+        <div><label>Date</label><input id="q_date" type="date"></div>
+        <div><label>Validity (days)</label><input id="q_valid" type="number" min="1"></div>
+        <div><label>Status</label><select id="q_status"></select></div>
+      </div>
+      <div class="sec-title"><h3>Customer</h3><button class="btn ghost small" id="newCustQuick">+ New customer</button></div>
+      <div class="grid g3">
+        <div><label>Customer</label><select id="q_cust"></select></div>
+        <div><label>Attention / Contact person</label><input id="q_attn"></div>
+        <div><label>CC</label><input id="q_cc"></div>
+      </div>
+      <div class="sec-title"><h3>Unit</h3></div>
+      <div class="grid g4">
+        <div><label>Unit / Equipment</label><input id="q_unit" placeholder="e.g. Hino Tractor Head"></div>
+        <div><label>Plate / Serial No.</label><input id="q_plate"></div>
+        <div><label>Odometer / Hour meter</label><input id="q_odo"></div>
+        <div><label>Reference / JO No.</label><input id="q_ref"></div>
+      </div>
+      <div class="grid g2" style="margin-top:10px">
+        <div><label>Complaint / Findings</label><textarea id="q_find"></textarea></div>
+        <div><label>Scope of work</label><textarea id="q_scope"></textarea></div>
+      </div>
+
+      <div class="sec-title"><h3>Parts &amp; Materials</h3><button class="btn ghost small" data-add="parts">+ Add row</button></div>
+      <div class="tablewrap"><table class="items" style="width:100%" id="t_parts"></table></div>
+      <div class="sec-title"><h3>Labor</h3><button class="btn ghost small" data-add="labor">+ Add row</button></div>
+      <div class="tablewrap"><table class="items" style="width:100%" id="t_labor"></table></div>
+      <div class="sec-title"><h3>Other charges (towing, consumables, outside services)</h3><button class="btn ghost small" data-add="other">+ Add row</button></div>
+      <div class="tablewrap"><table class="items" style="width:100%" id="t_other"></table></div>
+      <datalist id="dlParts"></datalist><datalist id="dlLabor"></datalist><datalist id="dlOther"></datalist>
+
+      <div class="grid g2" style="margin-top:16px">
+        <div>
+          <div class="grid g2">
+            <div><label>Discount type</label><select id="q_disc_t"><option value="amt">Amount (₱)</option><option value="pct">Percent (%)</option></select></div>
+            <div><label>Discount</label><input id="q_disc" type="number" min="0" step="0.01"></div>
+          </div>
+          <div style="margin-top:10px"><label>VAT treatment</label>
+            <select id="q_vat">
+              <option value="exclusive">Prices are VAT-exclusive (add VAT)</option>
+              <option value="inclusive">Prices are VAT-inclusive</option>
+              <option value="none">No VAT</option>
+            </select>
+          </div>
+          <div style="margin-top:10px"><label>Terms &amp; conditions (one per line)</label><textarea id="q_terms" style="min-height:130px"></textarea></div>
+          <div style="margin-top:10px"><label>Internal notes (not printed)</label><textarea id="q_notes"></textarea></div>
+        </div>
+        <div class="totals" id="totalsBox"></div>
+      </div>
+      <div class="muted" id="edMeta" style="margin-top:10px;font-size:12px"></div>
+    </div>
+  </section>
+
+  <!-- CUSTOMERS -->
+  <section id="tab-cust" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">Customers</h2>
+        <button class="btn gold" id="addCust">+ Add customer</button>
+      </div>
+      <div class="tablewrap" id="custTable"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-set" class="hidden">
+    <div class="card" id="setCard">
+      <h2>Letterhead</h2>
+      <div class="grid g2">
+        <div><label>Company name</label><input id="s_company"></div>
+        <div><label>Division</label><input id="s_division"></div>
+        <div><label>Address</label><input id="s_address"></div>
+        <div><label>Contact (phone / email)</label><input id="s_contact"></div>
+      </div>
+      <h2 style="margin-top:16px">Quotation defaults</h2>
+      <div class="grid g4">
+        <div><label>Number prefix</label><input id="s_prefix"></div>
+        <div><label>VAT rate (%)</label><input id="s_vat" type="number" step="0.01"></div>
+        <div><label>Default validity (days)</label><input id="s_valid" type="number"></div>
+        <div><label>Default VAT treatment</label><select id="s_vatmode"><option value="exclusive">VAT-exclusive</option><option value="inclusive">VAT-inclusive</option><option value="none">No VAT</option></select></div>
+      </div>
+      <div style="margin-top:10px"><label>Default terms &amp; conditions (one per line)</label><textarea id="s_terms" style="min-height:140px"></textarea></div>
+      <h2 style="margin-top:16px">Signatories</h2>
+      <div class="grid g3">
+        <div><label>Prepared by — name</label><input id="s_p1n"><label style="margin-top:6px">Title</label><input id="s_p1t"></div>
+        <div><label>Noted by — name</label><input id="s_p2n"><label style="margin-top:6px">Title</label><input id="s_p2t"></div>
+        <div><label>Approved by — name</label><input id="s_p3n"><label style="margin-top:6px">Title</label><input id="s_p3t"></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn gold" id="saveSet">💾 Save settings</button>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn ghost small" id="backupBtn">⬇ Backup (JSON)</button>
+        <label class="btn ghost small" style="margin:0;color:var(--maroon)">⬆ Restore<input type="file" id="restoreInp" accept=".json" class="hidden"></label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Modals -->
+<div class="modal-bg" id="pinModal"><div class="modal" style="max-width:320px">
+  <h3>Enter PIN</h3>
+  <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="btn ghost" data-close="pinModal">Cancel</button><button class="btn" id="pinOk">Unlock</button>
+  </div>
+</div></div>
+
+<div class="modal-bg" id="custModal"><div class="modal">
+  <h3 id="custModalTitle">Customer</h3>
+  <div class="grid g2">
+    <div style="grid-column:1/-1"><label>Customer / Company name *</label><input id="c_name"></div>
+    <div><label>Contact person</label><input id="c_contact"></div>
+    <div><label>Position</label><input id="c_pos"></div>
+    <div style="grid-column:1/-1"><label>Address</label><input id="c_addr"></div>
+    <div><label>Phone</label><input id="c_phone"></div>
+    <div><label>Email</label><input id="c_email"></div>
+    <div><label>TIN</label><input id="c_tin"></div>
+    <div><label>Default CC</label><input id="c_cc"></div>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:space-between">
+    <button class="btn danger small" id="custDel">Delete</button>
+    <div class="row"><button class="btn ghost" data-close="custModal">Cancel</button><button class="btn" id="custSave">Save</button></div>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+/* =========================================================
+   CONFIGURATION
+   Paste your Firebase web config below. Leave apiKey empty
+   to run in Local mode (data stays in this browser only).
+   ========================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB_9CwYHMCUpPlSMT3ES6WlPcFr1EE8UaY",
+  authDomain: "pemr---external-repairs.firebaseapp.com",
+  projectId: "pemr---external-repairs",
+  storageBucket: "pemr---external-repairs.firebasestorage.app",
+  messagingSenderId: "441751082916",
+  appId: "1:441751082916:web:4b65b65a5baa6766bd5331"
+};
+const EDIT_PIN = "EMR6767";
+/* Firestore rules (Firebase console → Firestore → Rules):
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if true; }
+  }
+}
+*/
+
+const STATUSES = ["Draft","Sent","Approved","Rejected","Converted"];
+const STATUS_LABEL = {Draft:"Draft",Sent:"Sent",Approved:"Approved",Rejected:"Rejected",Converted:"Converted to JO",Expired:"Expired"};
+const DEFAULT_SETTINGS = {
+  company:"BIGBEN GROUP OF COMPANIES",
+  division:"PEMR Motorpool Division",
+  address:"National Road, Dampol 1st, Pulilan, Bulacan",
+  contact:"",
+  prefix:"PEMR-Q",
+  vatRate:12, validity:15, vatMode:"exclusive",
+  terms:[
+    "All prices are in Philippine Peso (PHP) and valid for the period stated above.",
+    "Parts prices are subject to change depending on supplier availability at the time of purchase.",
+    "Additional findings during repair will be quoted separately and done only upon customer approval.",
+    "Repair will start upon receipt of the signed conforme below.",
+    "Payment is due upon release of the unit unless otherwise agreed in writing.",
+    "Units not claimed within seven (7) days after completion notice may be subject to storage charges."
+  ].join("\n"),
+  p1n:"Kristyle Grace Cantuba", p1t:"Junior Motorpool Supervisor",
+  p2n:"Jose Jonel Climaco", p2t:"EMR Manager",
+  p3n:"Engr. Michael Rodulfo", p3t:"Division Engineer"
+};
+const SEED_CUSTOMERS = [
+  {name:"Feedmix Specialist, Inc.", contact:"Mr. Orly Bernardo"},
+  {name:"Mr. Benjamin M. Eusebio", contact:"Mr. Benjamin M. Eusebio", cc:"Ms. Nenita Avendaño – Accounting Head"},
+  {name:"Mr. Zoe Calingasa", contact:"Mr. Zoe Calingasa"},
+  {name:"Dainam", contact:"Mr. Cuong Huy Nguyen"}
+];
+
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const n2 = v => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
+const peso = v => "₱" + n2(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = v => n2(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const uid = p => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const todayStr = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const addDays = (s,n) => { const d=new Date(s+"T00:00:00"); d.setDate(d.getDate()+n2(n)); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const fmtDate = s => { if(!s) return ""; const d=new Date(s+"T00:00:00"); return d.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}); };
+const r2 = v => Math.round(n2(v)*100)/100;
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
+
+function amountInWords(amount){
+  const ones=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  const three = n => { let s=""; if(n>=100){ s+=ones[Math.floor(n/100)]+" Hundred"; n%=100; if(n) s+=" "; }
+    if(n>=20){ s+=tens[Math.floor(n/10)]; if(n%10) s+="-"+ones[n%10]; } else if(n>0) s+=ones[n]; return s; };
+  const words = n => { if(n===0) return "Zero"; const sc=["","Thousand","Million","Billion"]; let out=[],i=0;
+    while(n>0){ const c=n%1000; if(c) out.unshift(three(c)+(sc[i]?" "+sc[i]:"")); n=Math.floor(n/1000); i++; } return out.join(" "); };
+  const a = r2(amount); const p = Math.floor(a); const c = Math.round((a-p)*100);
+  return words(p) + " Pesos" + (c ? " and " + words(c) + " Centavos" : "") + " Only";
+}
+
+/* ---------------- data layer ---------------- */
+const Store = {
+  mode:"local", db:null,
+  quotes:[], customers:[], settings:{...DEFAULT_SETTINGS},
+  lsGet(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
+  cache(){ this.lsSet("pemrq_quotes",this.quotes); this.lsSet("pemrq_customers",this.customers); this.lsSet("pemrq_settings",this.settings); },
+  async init(){
+    this.quotes = this.lsGet("pemrq_quotes",[]);
+    this.customers = this.lsGet("pemrq_customers",[]);
+    this.settings = {...DEFAULT_SETTINGS, ...this.lsGet("pemrq_settings",{})};
+    if(FIREBASE_CONFIG.apiKey && window.firebase){
+      try{
+        firebase.initializeApp(FIREBASE_CONFIG);
+        this.db = firebase.firestore();
+        this.mode = "online";
+        this.db.collection("quotations").onSnapshot(s=>{ this.quotes=s.docs.map(d=>d.data()); this.cache(); refreshAll(); }, e=>console.error(e));
+        this.db.collection("customers").onSnapshot(s=>{
+          this.customers=s.docs.map(d=>d.data());
+          if(!this.customers.length && !this._seeded){ this._seeded=true; seedCustomers(); }
+          this.cache(); refreshAll(); }, e=>console.error(e));
+        this.db.collection("settings").doc("main").onSnapshot(d=>{ if(d.exists){ this.settings={...DEFAULT_SETTINGS,...d.data()}; this.cache(); refreshAll(); } });
+      }catch(e){ console.error(e); this.mode="local"; }
+    }
+    if(this.mode==="local" && !this.customers.length) seedCustomers();
+  },
+  async put(col,obj){
+    const arr = col==="quotations"?this.quotes:this.customers;
+    const i = arr.findIndex(x=>x.id===obj.id); if(i>=0) arr[i]=obj; else arr.push(obj);
+    this.cache();
+    if(this.mode==="online") await this.db.collection(col).doc(obj.id).set(obj);
+  },
+  async del(col,id){
+    if(col==="quotations") this.quotes=this.quotes.filter(x=>x.id!==id); else this.customers=this.customers.filter(x=>x.id!==id);
+    this.cache();
+    if(this.mode==="online") await this.db.collection(col).doc(id).delete();
+  },
+  async saveSettings(s){
+    this.settings={...this.settings,...s}; this.cache();
+    if(this.mode==="online") await this.db.collection("settings").doc("main").set(this.settings);
+  }
+};
+function seedCustomers(){ SEED_CUSTOMERS.forEach(c=>Store.put("customers",{id:uid("c"),position:"",address:"",phone:"",email:"",tin:"",cc:"",...c,created:new Date().toISOString()})); }
+
+/* ---------------- lock ---------------- */
+let unlocked = sessionStorage.getItem("pemrq_unlocked")==="1";
+function applyLock(){
+  $("lockState").textContent = unlocked ? "🔓 Editing unlocked" : "🔒 View only — unlock to create or edit quotations";
+  $("lockBtn").textContent = unlocked ? "Lock" : "Unlock editing";
+  document.querySelectorAll("#editorCard input,#editorCard select,#editorCard textarea,#setCard input,#setCard select,#setCard textarea").forEach(el=>el.disabled=!unlocked);
+  ["edSave","edDel","edDup","addCust","saveSet","newCustQuick"].forEach(id=>$(id).disabled=!unlocked);
+  document.querySelectorAll("[data-add],.rowDel").forEach(b=>b.disabled=!unlocked);
+  $("editorCard").classList.toggle("view-only",!unlocked);
+}
+$("lockBtn").onclick=()=>{ if(unlocked){ unlocked=false; sessionStorage.removeItem("pemrq_unlocked"); applyLock(); } else { $("pinInp").value=""; $("pinModal").classList.add("show"); setTimeout(()=>$("pinInp").focus(),50); } };
+$("pinOk").onclick=()=>{ if($("pinInp").value===EDIT_PIN){ unlocked=true; sessionStorage.setItem("pemrq_unlocked","1"); $("pinModal").classList.remove("show"); applyLock(); toast("Editing unlocked"); } else toast("Wrong PIN"); };
+$("pinInp").addEventListener("keydown",e=>{ if(e.key==="Enter") $("pinOk").click(); });
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).classList.remove("show"));
+
+/* ---------------- tabs ---------------- */
+function showTab(t){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+  ["dash","list","edit","cust","set"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==t));
+}
+$("tabs").onclick=e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.tab==="edit"){ newQuote(); } showTab(b.dataset.tab); };
+
+/* ---------------- quote calc ---------------- */
+function effStatus(q){
+  if(q.status==="Sent" && q.date && todayStr() > addDays(q.date,q.validity||0)) return "Expired";
+  return q.status||"Draft";
+}
+function calc(q){
+  const sum = arr => (arr||[]).reduce((a,r)=>a+r2(n2(r.qty)*n2(r.price)),0);
+  const parts=sum(q.parts), labor=sum(q.labor), other=sum(q.other);
+  const gross=parts+labor+other;
+  const disc = q.discType==="pct" ? r2(gross*n2(q.discount)/100) : r2(q.discount);
+  const net = r2(gross-disc);
+  const rate = n2(Store.settings.vatRate)/100;
+  let vat=0, vatable=net, total=net;
+  if(q.vatMode==="exclusive"){ vat=r2(net*rate); total=r2(net+vat); }
+  else if(q.vatMode==="inclusive"){ vatable=r2(net/(1+rate)); vat=r2(net-vatable); total=net; }
+  else { vatable=net; vat=0; total=net; }
+  return {parts:r2(parts),labor:r2(labor),other:r2(other),gross:r2(gross),disc,net,vatable,vat,total};
+}
+function nextNo(dateStr){
+  const d = dateStr ? new Date(dateStr+"T00:00:00") : new Date();
+  const ym = String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0");
+  const pre = (Store.settings.prefix||"Q")+"-"+ym+"-";
+  let max=0; Store.quotes.forEach(q=>{ if((q.no||"").startsWith(pre)){ const n=parseInt(q.no.slice(pre.length)); if(n>max) max=n; } });
+  return pre+String(max+1).padStart(3,"0");
+}
+const custName = id => (Store.customers.find(c=>c.id===id)||{}).name || "—";
+
+/* ---------------- editor ---------------- */
+let cur = null;
+const SECTIONS = {parts:{t:"t_parts",dl:"dlParts",unitDef:"pc"},labor:{t:"t_labor",dl:"dlLabor",unitDef:"lot"},other:{t:"t_other",dl:"dlOther",unitDef:"lot"}};
+function blankQuote(){
+  const s=Store.settings, d=todayStr();
+  return {id:null,no:nextNo(d),date:d,validity:s.validity,status:"Draft",customerId:"",attn:"",cc:"",unit:"",plate:"",odo:"",ref:"",
+    findings:"",scope:"",parts:[{desc:"",qty:1,unit:"pc",price:""}],labor:[{desc:"",qty:1,unit:"lot",price:""}],other:[],
+    discType:"amt",discount:0,vatMode:s.vatMode,terms:s.terms,notes:""};
+}
+function newQuote(){ cur=blankQuote(); loadEditor(); }
+function openQuote(id){ const q=Store.quotes.find(x=>x.id===id); if(!q) return; cur=JSON.parse(JSON.stringify(q)); loadEditor(); showTab("edit"); }
+function fillCustSelect(sel,val,allLabel){
+  const opts = Store.customers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  sel.innerHTML = `<option value="">${allLabel||"— Select customer —"}</option>`+opts; sel.value=val||"";
+}
+function loadEditor(){
+  const q=cur;
+  $("edTitle").textContent = q.id ? "Quotation "+q.no : "New Quotation";
+  $("q_no").value=q.no; $("q_date").value=q.date; $("q_valid").value=q.validity;
+  $("q_status").innerHTML=STATUSES.map(s=>`<option value="${s}">${STATUS_LABEL[s]}</option>`).join(""); $("q_status").value=q.status;
+  fillCustSelect($("q_cust"),q.customerId);
+  $("q_attn").value=q.attn; $("q_cc").value=q.cc; $("q_unit").value=q.unit; $("q_plate").value=q.plate; $("q_odo").value=q.odo; $("q_ref").value=q.ref;
+  $("q_find").value=q.findings; $("q_scope").value=q.scope;
+  $("q_disc_t").value=q.discType; $("q_disc").value=q.discount||""; $("q_vat").value=q.vatMode; $("q_terms").value=q.terms; $("q_notes").value=q.notes||"";
+  Object.keys(SECTIONS).forEach(renderItems);
+  buildDatalists(); renderTotals();
+  $("edDel").classList.toggle("hidden",!q.id); $("edDup").classList.toggle("hidden",!q.id);
+  $("edMeta").textContent = q.id ? `Created ${q.created?new Date(q.created).toLocaleString():""} · Last saved ${q.updated?new Date(q.updated).toLocaleString():""}` : "Not saved yet";
+  applyLock();
+}
+function renderItems(sec){
+  const S=SECTIONS[sec], rows=cur[sec];
+  let h=`<tr><th style="width:36px">#</th><th>Description</th><th style="width:80px">Qty</th><th style="width:80px">Unit</th><th style="width:120px">Unit price</th><th style="width:120px" class="num">Amount</th><th style="width:36px"></th></tr>`;
+  rows.forEach((r,i)=>{
+    h+=`<tr><td class="muted">${i+1}</td>
+      <td><input list="${S.dl}" data-s="${sec}" data-i="${i}" data-f="desc" value="${esc(r.desc)}"></td>
+      <td><input type="number" step="0.01" min="0" data-s="${sec}" data-i="${i}" data-f="qty" value="${esc(r.qty)}"></td>
+      <td><input data-s="${sec}" data-i="${i}" data-f="unit" value="${esc(r.unit)}"></td>
+      <td><input type="number" step="0.01" min="0" data-s="${sec}" data-i="${i}" data-f="price" value="${esc(r.price)}"></td>
+      <td class="amt" id="amt_${sec}_${i}">${num(n2(r.qty)*n2(r.price))}</td>
+      <td><button class="btn danger small rowDel" data-s="${sec}" data-i="${i}" title="Remove">✕</button></td></tr>`;
+  });
+  if(!rows.length) h+=`<tr><td colspan="7" class="muted" style="padding:8px">No items.</td></tr>`;
+  $(S.t).innerHTML=h;
+}
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{ const s=b.dataset.add; cur[s].push({desc:"",qty:1,unit:SECTIONS[s].unitDef,price:""}); renderItems(s); applyLock(); renderTotals(); });
+document.addEventListener("input",e=>{
+  const el=e.target; if(!el.dataset.s || !cur) return;
+  const s=el.dataset.s,i=+el.dataset.i,f=el.dataset.f; cur[s][i][f]=el.value;
+  if(f==="desc"){ // autofill price/unit from past quotes
+    const hit = priceBook[s] && priceBook[s][el.value.trim().toLowerCase()];
+    if(hit && !n2(cur[s][i].price)){ cur[s][i].price=hit.price; cur[s][i].unit=hit.unit||cur[s][i].unit;
+      const tr=el.closest("tr"); tr.querySelector('[data-f="price"]').value=hit.price; tr.querySelector('[data-f="unit"]').value=cur[s][i].unit; }
+  }
+  const a=$(`amt_${s}_${i}`); if(a) a.textContent=num(n2(cur[s][i].qty)*n2(cur[s][i].price));
+  renderTotals();
+});
+document.addEventListener("click",e=>{ const b=e.target.closest(".rowDel"); if(!b||b.disabled) return; cur[b.dataset.s].splice(+b.dataset.i,1); renderItems(b.dataset.s); applyLock(); renderTotals(); });
+let priceBook={};
+function buildDatalists(){
+  priceBook={parts:{},labor:{},other:{}};
+  Store.quotes.slice().sort((a,b)=>(a.updated||"").localeCompare(b.updated||"")).forEach(q=>Object.keys(priceBook).forEach(s=>(q[s]||[]).forEach(r=>{
+    const k=(r.desc||"").trim(); if(k && n2(r.price)) priceBook[s][k.toLowerCase()]={desc:k,price:r.price,unit:r.unit}; })));
+  Object.keys(SECTIONS).forEach(s=>$(SECTIONS[s].dl).innerHTML=Object.values(priceBook[s]).map(v=>`<option value="${esc(v.desc)}">${esc(peso(v.price))} / ${esc(v.unit||"")}</option>`).join(""));
+}
+function readHeader(){
+  Object.assign(cur,{no:$("q_no").value.trim(),date:$("q_date").value,validity:n2($("q_valid").value),status:$("q_status").value,customerId:$("q_cust").value,
+    attn:$("q_attn").value,cc:$("q_cc").value,unit:$("q_unit").value,plate:$("q_plate").value,odo:$("q_odo").value,ref:$("q_ref").value,
+    findings:$("q_find").value,scope:$("q_scope").value,discType:$("q_disc_t").value,discount:n2($("q_disc").value),vatMode:$("q_vat").value,terms:$("q_terms").value,notes:$("q_notes").value});
+}
+function renderTotals(){
+  if(!cur) return; readHeader(); const c=calc(cur), rate=Store.settings.vatRate;
+  let h=`<div><span>Parts &amp; materials</span><b>${peso(c.parts)}</b></div>
+    <div><span>Labor</span><b>${peso(c.labor)}</b></div>
+    <div><span>Other charges</span><b>${peso(c.other)}</b></div>
+    <div><span>Gross amount</span><b>${peso(c.gross)}</b></div>`;
+  if(c.disc) h+=`<div><span>Less: discount${cur.discType==="pct"?" ("+n2(cur.discount)+"%)":""}</span><b>(${peso(c.disc)})</b></div>`;
+  if(cur.vatMode==="exclusive") h+=`<div><span>Net of VAT</span><b>${peso(c.net)}</b></div><div><span>Add: VAT ${rate}%</span><b>${peso(c.vat)}</b></div>`;
+  if(cur.vatMode==="inclusive") h+=`<div><span>VATable sales</span><b>${peso(c.vatable)}</b></div><div><span>VAT ${rate}% (included)</span><b>${peso(c.vat)}</b></div>`;
+  h+=`<div class="grand"><span>TOTAL AMOUNT</span><span>${peso(c.total)}</span></div><div class="muted" style="border:none;font-size:11px;font-style:italic">${esc(amountInWords(c.total))}</div>`;
+  $("totalsBox").innerHTML=h;
+}
+["q_disc_t","q_disc","q_vat","q_date","q_valid"].forEach(id=>{ $(id).addEventListener("change",renderTotals); $(id).addEventListener("input",renderTotals); });
+$("q_cust").addEventListener("change",()=>{ const c=Store.customers.find(x=>x.id===$("q_cust").value); if(c){ if(!$("q_attn").value) $("q_attn").value=c.contact||""; if(!$("q_cc").value) $("q_cc").value=c.cc||""; } });
+
+$("edSave").onclick=async()=>{
+  if(!unlocked) return toast("Unlock editing first");
+  readHeader();
+  if(!cur.customerId) return toast("Please select a customer");
+  if(!cur.no) return toast("Quotation number is required");
+  if(Store.quotes.some(q=>q.no===cur.no && q.id!==cur.id)) return toast("Quotation number already exists");
+  ["parts","labor","other"].forEach(s=>cur[s]=cur[s].filter(r=>(r.desc||"").trim()||n2(r.price)));
+  const now=new Date().toISOString();
+  if(!cur.id){ cur.id=uid("q"); cur.created=now; }
+  if(cur.status!=="Draft" && !cur.statusDates) cur.statusDates={};
+  cur.statusDates = cur.statusDates||{}; if(!cur.statusDates[cur.status]) cur.statusDates[cur.status]=now;
+  cur.updated=now; cur.totals=calc(cur); cur.customerName=custName(cur.customerId);
+  try{ await Store.put("quotations",JSON.parse(JSON.stringify(cur))); toast("Saved "+cur.no); loadEditor(); refreshAll(); }
+  catch(e){ console.error(e); toast("Save failed — check connection"); }
+};
+$("edDel").onclick=async()=>{ if(!cur.id||!unlocked) return; if(!confirm(`Delete quotation ${cur.no}? This cannot be undone.`)) return;
+  await Store.del("quotations",cur.id); toast("Deleted"); refreshAll(); showTab("list"); };
+$("edDup").onclick=()=>{ if(!cur.id) return; const c=JSON.parse(JSON.stringify(cur)); Object.assign(c,{id:null,date:todayStr(),status:"Draft",statusDates:{},created:null,updated:null}); c.no=nextNo(c.date); cur=c; loadEditor(); toast("Duplicated — edit and save"); };
+$("edPrint").onclick=()=>{ readHeader(); printQuote(cur); };
+$("newCustQuick").onclick=()=>openCust(null,true);
+
+/* ---------------- print ---------------- */
+function printQuote(q){
+  const s=Store.settings, c=calc(q), cu=Store.customers.find(x=>x.id===q.customerId)||{};
+  const sec=(title,rows,start)=>{ if(!rows||!rows.filter(r=>r.desc||n2(r.price)).length) return {h:"",n:start};
+    let h=`<tr class="sh"><td colspan="6">${title}</td></tr>`, n=start;
+    rows.filter(r=>r.desc||n2(r.price)).forEach(r=>{ n++; h+=`<tr><td style="text-align:center">${n}</td><td>${esc(r.desc)}</td><td style="text-align:center">${esc(r.qty)}</td><td style="text-align:center">${esc(r.unit)}</td><td class="num">${num(r.price)}</td><td class="num">${num(n2(r.qty)*n2(r.price))}</td></tr>`; });
+    return {h,n}; };
+  const a=sec("PARTS & MATERIALS",q.parts,0), b=sec("LABOR",q.labor,a.n), o=sec("OTHER CHARGES",q.other,b.n);
+  const terms=(q.terms||"").split("\n").map(t=>t.trim()).filter(Boolean);
+  let tot=`<tr><td>Gross amount</td><td class="num">${num(c.gross)}</td></tr>`;
+  if(c.disc) tot+=`<tr><td>Less: discount${q.discType==="pct"?" ("+n2(q.discount)+"%)":""}</td><td class="num">(${num(c.disc)})</td></tr>`;
+  if(q.vatMode==="exclusive") tot+=`<tr><td>Net of VAT</td><td class="num">${num(c.net)}</td></tr><tr><td>Add: VAT ${s.vatRate}%</td><td class="num">${num(c.vat)}</td></tr>`;
+  if(q.vatMode==="inclusive") tot+=`<tr><td>VATable sales</td><td class="num">${num(c.vatable)}</td></tr><tr><td>VAT ${s.vatRate}% (included)</td><td class="num">${num(c.vat)}</td></tr>`;
+  tot+=`<tr class="g"><td>TOTAL AMOUNT (PHP)</td><td class="num">${num(c.total)}</td></tr>`;
+  $("printArea").innerHTML=`<div class="pq">
+   <div class="hd"><div class="lg">BB</div><div><div class="co">${esc(s.company)}</div><div class="dv">${esc(s.division)}</div><div class="ad">${esc(s.address)}${s.contact?" · "+esc(s.contact):""}</div></div></div>
+   <div class="gold"></div>
+   <h2>REPAIR QUOTATION</h2>
+   <table class="info"><tr>
+     <td style="width:58%"><table>
+       <tr><td class="k">To:</td><td><b>${esc(cu.name||"")}</b>${cu.address?"<br>"+esc(cu.address):""}</td></tr>
+       <tr><td class="k">Attention:</td><td>${esc(q.attn)}${cu.position&&q.attn===cu.contact?", "+esc(cu.position):""}</td></tr>
+       ${q.cc?`<tr><td class="k">CC:</td><td>${esc(q.cc)}</td></tr>`:""}
+     </table></td>
+     <td><table>
+       <tr><td class="k">Quotation No.:</td><td><b>${esc(q.no)}</b></td></tr>
+       <tr><td class="k">Date:</td><td>${fmtDate(q.date)}</td></tr>
+       <tr><td class="k">Valid until:</td><td>${fmtDate(addDays(q.date,q.validity))}</td></tr>
+       ${q.ref?`<tr><td class="k">Ref / JO No.:</td><td>${esc(q.ref)}</td></tr>`:""}
+     </table></td></tr></table>
+   <div class="box"><table class="info">
+     <tr><td class="k">Unit:</td><td>${esc(q.unit)}</td><td class="k">Plate / Serial:</td><td>${esc(q.plate)}</td><td class="k">Odo / HM:</td><td>${esc(q.odo)}</td></tr>
+     ${q.findings?`<tr><td class="k">Findings:</td><td colspan="5" style="white-space:pre-wrap">${esc(q.findings)}</td></tr>`:""}
+     ${q.scope?`<tr><td class="k">Scope of work:</td><td colspan="5" style="white-space:pre-wrap">${esc(q.scope)}</td></tr>`:""}
+   </table></div>
+   <table class="it"><tr><th style="width:30px">#</th><th>Description</th><th style="width:50px">Qty</th><th style="width:55px">Unit</th><th style="width:95px">Unit Price</th><th style="width:105px">Amount</th></tr>
+     ${a.h}${b.h}${o.h}</table>
+   <table class="tot">${tot}</table>
+   <div class="words"><b>Amount in words:</b> ${esc(amountInWords(c.total))}</div>
+   ${terms.length?`<div class="terms"><b>Terms &amp; Conditions:</b><ol>${terms.map(t=>`<li>${esc(t)}</li>`).join("")}</ol></div>`:""}
+   <div class="sig">
+     <div>Prepared by:<div class="ln">${esc(s.p1n)}</div><div class="tt">${esc(s.p1t)}</div></div>
+     <div>Noted by:<div class="ln">${esc(s.p2n)}</div><div class="tt">${esc(s.p2t)}</div></div>
+     <div>Approved by:<div class="ln">${esc(s.p3n)}</div><div class="tt">${esc(s.p3t)}</div></div>
+   </div>
+   <div class="conf"><b>CONFORME:</b> I have read and agree to this quotation and authorize the repair work stated above.
+     <div class="sig" style="margin-top:6px"><div><div class="ln">Signature over printed name</div></div><div><div class="ln">Position</div></div><div><div class="ln">Date</div></div></div>
+   </div>
+   <div class="ft">${esc(s.company)} · ${esc(s.division)} · Quotation ${esc(q.no)}</div>
+  </div>`;
+  const old=document.title; document.title=q.no+" - "+(cu.name||"Quotation");
+  setTimeout(()=>{ window.print(); document.title=old; },100);
+}
+
+/* ---------------- dashboard ---------------- */
+function renderDash(){
+  const qs=Store.quotes, all=qs.map(q=>({...q,es:effStatus(q),t:calc(q).total}));
+  const sumOf=f=>all.filter(f).reduce((a,q)=>a+q.t,0), cnt=f=>all.filter(f).length;
+  const decided=cnt(q=>["Approved","Converted","Rejected"].includes(q.es)), won=cnt(q=>["Approved","Converted"].includes(q.es));
+  const ym=todayStr().slice(0,7);
+  $("kpis").innerHTML=[
+    ["Total quotations",all.length,peso(sumOf(()=>true))+" quoted"],
+    ["This month",cnt(q=>(q.date||"").startsWith(ym)),peso(sumOf(q=>(q.date||"").startsWith(ym)))],
+    ["Awaiting reply",cnt(q=>q.es==="Sent"),peso(sumOf(q=>q.es==="Sent"))],
+    ["Approved / Converted",won,peso(sumOf(q=>["Approved","Converted"].includes(q.es)))],
+    ["Win rate",decided?Math.round(won/decided*100)+"%":"—",`${won} of ${decided} decided`]
+  ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+  const sts=["Draft","Sent","Approved","Converted","Rejected","Expired"], mx=Math.max(1,...sts.map(s=>cnt(q=>q.es===s)));
+  $("byStatus").innerHTML=sts.map(s=>{ const n=cnt(q=>q.es===s); return `<div style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><span class="st st-${s}">${STATUS_LABEL[s]}</span><span>${n} · ${peso(sumOf(q=>q.es===s))}</span></div><div class="bar" style="margin-top:4px"><span style="width:${n/mx*100}%"></span></div></div>`; }).join("");
+  const byC={}; all.forEach(q=>{ const k=custName(q.customerId); byC[k]=byC[k]||{n:0,v:0,w:0}; byC[k].n++; byC[k].v+=q.t; if(["Approved","Converted"].includes(q.es)) byC[k].w+=q.t; });
+  const top=Object.entries(byC).sort((a,b)=>b[1].v-a[1].v).slice(0,6);
+  $("byCustomer").innerHTML= top.length ? `<table class="list"><tr><th>Customer</th><th class="num">Quotes</th><th class="num">Quoted</th><th class="num">Approved</th></tr>${top.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${peso(v.v)}</td><td class="num">${peso(v.w)}</td></tr>`).join("")}</table>` : `<div class="muted">No quotations yet.</div>`;
+  const fu=all.filter(q=>["Sent","Expired","Draft","Approved"].includes(q.es)).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  $("followUp").innerHTML= fu.length ? listHTML(fu, true) : `<div class="muted">Nothing to follow up. Drafts, sent, expired and approved-but-not-converted quotes show here.</div>`;
+}
+function listHTML(rows, compact){
+  const note=q=>{ const exp=addDays(q.date,q.validity); if(q.es==="Draft") return "Not yet sent"; if(q.es==="Sent") return "Valid until "+fmtDate(exp); if(q.es==="Expired") return "Expired "+fmtDate(exp)+" — revalidate"; if(q.es==="Approved") return "Approved — open a JO"; return ""; };
+  return `<table class="list"><tr><th>Quote No.</th><th>Date</th><th>Customer</th><th>Unit</th><th>Plate</th><th class="num">Total</th><th>Status</th>${compact?"<th>Action</th>":"<th></th>"}</tr>
+   ${rows.map(q=>`<tr style="cursor:pointer" data-open="${esc(q.id)}"><td><b>${esc(q.no)}</b></td><td>${esc(q.date)}</td><td>${esc(custName(q.customerId))}</td><td>${esc(q.unit)}</td><td>${esc(q.plate)}</td><td class="num">${peso(q.t)}</td><td><span class="st st-${q.es}">${STATUS_LABEL[q.es]}</span></td>
+   <td>${compact?esc(note(q)):`<button class="btn ghost small" data-print="${esc(q.id)}">🖨</button>`}</td></tr>`).join("")}</table>`;
+}
+document.addEventListener("click",e=>{
+  const p=e.target.closest("[data-print]"); if(p){ e.stopPropagation(); const q=Store.quotes.find(x=>x.id===p.dataset.print); if(q) printQuote(q); return; }
+  const o=e.target.closest("[data-open]"); if(o) openQuote(o.dataset.open);
+});
+
+/* ---------------- list ---------------- */
+function filtered(){
+  const s=$("fSearch").value.toLowerCase().trim(), st=$("fStatus").value, cu=$("fCust").value, f=$("fFrom").value, t=$("fTo").value;
+  return Store.quotes.map(q=>({...q,es:effStatus(q),t:calc(q).total})).filter(q=>{
+    if(st && q.es!==st) return false; if(cu && q.customerId!==cu) return false;
+    if(f && q.date<f) return false; if(t && q.date>t) return false;
+    if(s && ![q.no,custName(q.customerId),q.unit,q.plate,q.ref,q.attn].join(" ").toLowerCase().includes(s)) return false;
+    return true; }).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.no||"").localeCompare(a.no||""));
+}
+function renderList(){
+  const r=filtered(); const tot=r.reduce((a,q)=>a+q.t,0);
+  $("listTable").innerHTML = r.length ? listHTML(r,false)+`<div class="muted" style="margin-top:8px">${r.length} quotation(s) · ${peso(tot)}</div>` : `<div class="muted">No quotations match.</div>`;
+}
+["fSearch","fStatus","fCust","fFrom","fTo"].forEach(id=>$(id).addEventListener("input",renderList));
+$("fStatus").innerHTML=`<option value="">All statuses</option>`+[...STATUSES,"Expired"].map(s=>`<option value="${s}">${STATUS_LABEL[s]}</option>`).join("");
+$("csvBtn").onclick=()=>{
+  const r=filtered(), hdr=["Quote No","Date","Valid Until","Customer","Attention","Unit","Plate/Serial","Ref/JO","Status","Parts","Labor","Other","Discount","VAT","Total"];
+  const lines=[hdr].concat(r.map(q=>{ const c=calc(q); return [q.no,q.date,addDays(q.date,q.validity),custName(q.customerId),q.attn,q.unit,q.plate,q.ref,STATUS_LABEL[q.es],c.parts,c.labor,c.other,c.disc,c.vat,c.total]; }));
+  const csv=lines.map(l=>l.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
+  download("quotations_"+todayStr()+".csv","\ufeff"+csv,"text/csv");
+};
+function download(name,data,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+
+/* ---------------- customers ---------------- */
+let custEdit=null, custFromEditor=false;
+function renderCust(){
+  const rows=Store.customers.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  $("custTable").innerHTML = `<table class="list"><tr><th>Customer</th><th>Contact</th><th>Address</th><th>Phone / Email</th><th class="num">Quotes</th><th class="num">Approved value</th></tr>
+   ${rows.map(c=>{ const qs=Store.quotes.filter(q=>q.customerId===c.id); const w=qs.filter(q=>["Approved","Converted"].includes(effStatus(q))).reduce((a,q)=>a+calc(q).total,0);
+     return `<tr style="cursor:pointer" data-cust="${esc(c.id)}"><td><b>${esc(c.name)}</b></td><td>${esc(c.contact)}${c.position?"<br><span class='muted'>"+esc(c.position)+"</span>":""}</td><td>${esc(c.address)}</td><td>${esc(c.phone)}${c.email?"<br>"+esc(c.email):""}</td><td class="num">${qs.length}</td><td class="num">${peso(w)}</td></tr>`; }).join("")}</table>`;
+}
+document.addEventListener("click",e=>{ const r=e.target.closest("[data-cust]"); if(r) openCust(r.dataset.cust,false); });
+function openCust(id,fromEditor){
+  if(!id && !unlocked) return toast("Unlock editing first");
+  custEdit = id ? {...Store.customers.find(c=>c.id===id)} : {id:null,name:"",contact:"",position:"",address:"",phone:"",email:"",tin:"",cc:""};
+  custFromEditor=fromEditor;
+  $("custModalTitle").textContent = id ? "Edit customer" : "New customer";
+  [["c_name","name"],["c_contact","contact"],["c_pos","position"],["c_addr","address"],["c_phone","phone"],["c_email","email"],["c_tin","tin"],["c_cc","cc"]].forEach(([el,f])=>{ $(el).value=custEdit[f]||""; $(el).disabled=!unlocked; });
+  $("custSave").disabled=!unlocked; $("custDel").disabled=!unlocked; $("custDel").classList.toggle("hidden",!id);
+  $("custModal").classList.add("show");
+}
+$("addCust").onclick=()=>openCust(null,false);
+$("custSave").onclick=async()=>{
+  const name=$("c_name").value.trim(); if(!name) return toast("Name is required");
+  Object.assign(custEdit,{name,contact:$("c_contact").value.trim(),position:$("c_pos").value.trim(),address:$("c_addr").value.trim(),phone:$("c_phone").value.trim(),email:$("c_email").value.trim(),tin:$("c_tin").value.trim(),cc:$("c_cc").value.trim()});
+  if(!custEdit.id){ custEdit.id=uid("c"); custEdit.created=new Date().toISOString(); }
+  await Store.put("customers",custEdit); $("custModal").classList.remove("show"); toast("Customer saved");
+  if(custFromEditor && cur){ readHeader(); cur.customerId=custEdit.id; if(!cur.attn) cur.attn=custEdit.contact; loadEditor(); }
+  refreshAll();
+};
+$("custDel").onclick=async()=>{ if(Store.quotes.some(q=>q.customerId===custEdit.id)) return toast("Customer has quotations — cannot delete");
+  if(!confirm("Delete "+custEdit.name+"?")) return; await Store.del("customers",custEdit.id); $("custModal").classList.remove("show"); refreshAll(); };
+
+/* ---------------- settings ---------------- */
+const SET_MAP=[["s_company","company"],["s_division","division"],["s_address","address"],["s_contact","contact"],["s_prefix","prefix"],["s_vat","vatRate"],["s_valid","validity"],["s_vatmode","vatMode"],["s_terms","terms"],["s_p1n","p1n"],["s_p1t","p1t"],["s_p2n","p2n"],["s_p2t","p2t"],["s_p3n","p3n"],["s_p3t","p3t"]];
+function renderSet(){ SET_MAP.forEach(([el,f])=>{ if(document.activeElement!==$(el)) $(el).value=Store.settings[f]??""; }); }
+$("saveSet").onclick=async()=>{ const o={}; SET_MAP.forEach(([el,f])=>o[f]=["vatRate","validity"].includes(f)?n2($(el).value):$(el).value); await Store.saveSettings(o); toast("Settings saved"); refreshAll(); };
+$("backupBtn").onclick=()=>download("pemr_quotations_backup_"+todayStr()+".json",JSON.stringify({quotations:Store.quotes,customers:Store.customers,settings:Store.settings},null,1),"application/json");
+$("restoreInp").onchange=async e=>{
+  if(!unlocked){ e.target.value=""; return toast("Unlock editing first"); }
+  const f=e.target.files[0]; if(!f) return;
+  try{ const d=JSON.parse(await f.text()); if(!confirm(`Restore ${d.quotations?.length||0} quotations and ${d.customers?.length||0} customers? Existing records with the same ID will be overwritten.`)) return;
+    for(const c of d.customers||[]) await Store.put("customers",c);
+    for(const q of d.quotations||[]) await Store.put("quotations",q);
+    if(d.settings) await Store.saveSettings(d.settings);
+    toast("Restore complete"); refreshAll();
+  }catch(err){ toast("Invalid backup file"); } e.target.value="";
+};
+
+/* ---------------- boot ---------------- */
+function refreshAll(){
+  const v=$("fCust").value; fillCustSelect($("fCust"),v,"All customers");
+  if(cur && !$("tab-edit").classList.contains("hidden")){ const sel=$("q_cust").value; fillCustSelect($("q_cust"),sel); buildDatalists(); }
+  renderDash(); renderList(); renderCust(); renderSet();
+}
+(async()=>{
+  await Store.init();
+  const online=Store.mode==="online";
+  $("modePill").textContent=online?"● Online (Firebase)":"Local mode";
+  $("modePill").className="pill "+(online?"mode-online":"mode-local");
+  $("localBanner").classList.toggle("hidden",online);
+  newQuote(); refreshAll(); applyLock();
+})();
+</script>
+</body>
+</html>
