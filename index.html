@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -96,6 +96,7 @@ table.list tr:hover td{background:#fbf8f2}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
 }
+/*PQ-START*/
 .pq{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt}
 .pq .hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #7A1F2B;padding-bottom:8px}
 .pq .hd .lg{width:54px;height:54px;border-radius:50%;background:#7A1F2B;color:#C9A227;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -145,6 +146,7 @@ table.list tr:hover td{background:#fbf8f2}
 </nav>
 
 <main>
+  <div id="fbBanner" class="banner warn hidden" style="background:#ffebee;border-color:#ef9a9a;color:#7f1010"></div>
   <div id="localBanner" class="banner warn hidden">
     <b>Local mode:</b> Firebase is not configured, so quotations are saved in this browser only. Fill in <code>FIREBASE_CONFIG</code> in index.html to share data across devices.
   </div>
@@ -185,7 +187,8 @@ table.list tr:hover td{background:#fbf8f2}
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <h2 id="edTitle" style="margin:0">New Quotation</h2>
         <div class="row">
-          <button class="btn ghost small" id="edPrint">🖨 Print / PDF</button>
+          <button class="btn ghost small" id="edPrint">🖨 Print</button>
+          <button class="btn ghost small" id="edPdf">⬇ PDF</button>
           <button class="btn ghost small" id="edDup">Duplicate</button>
           <button class="btn danger small" id="edDel">Delete</button>
           <button class="btn gold" id="edSave">💾 Save</button>
@@ -286,6 +289,13 @@ table.list tr:hover td{background:#fbf8f2}
         <button class="btn ghost small" id="backupBtn">⬇ Backup (JSON)</button>
         <label class="btn ghost small" style="margin:0;color:var(--maroon)">⬆ Restore<input type="file" id="restoreInp" accept=".json" class="hidden"></label>
       </div>
+    </div>
+    <div class="card">
+      <h2>Firebase rules for this system</h2>
+      <div class="muted" style="margin-bottom:6px">In Firebase console → Firestore Database → Rules, paste these three lines inside <code>match /databases/{database}/documents { … }</code>, beside your existing <code>externalRepairs</code> rule, then click <b>Publish</b>.</div>
+      <pre style="background:#f7f3ec;border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:12px">match /quotations/{doc} { allow read, write: if true; }
+match /customers/{doc}  { allow read, write: if true; }
+match /settings/{doc}   { allow read, write: if true; }</pre>
     </div>
   </section>
 </main>
@@ -412,12 +422,12 @@ const Store = {
         firebase.initializeApp(FIREBASE_CONFIG);
         this.db = firebase.firestore();
         this.mode = "online";
-        this.db.collection("quotations").onSnapshot(s=>{ this.quotes=s.docs.map(d=>d.data()); this.cache(); refreshAll(); }, e=>console.error(e));
+        this.db.collection("quotations").onSnapshot(s=>{ this.quotes=s.docs.map(d=>d.data()); this.cache(); refreshAll(); }, e=>showFbError(e,"quotations"));
         this.db.collection("customers").onSnapshot(s=>{
           this.customers=s.docs.map(d=>d.data());
           if(!this.customers.length && !this._seeded){ this._seeded=true; seedCustomers(); }
-          this.cache(); refreshAll(); }, e=>console.error(e));
-        this.db.collection("settings").doc("main").onSnapshot(d=>{ if(d.exists){ this.settings={...DEFAULT_SETTINGS,...d.data()}; this.cache(); refreshAll(); } });
+          this.cache(); refreshAll(); }, e=>showFbError(e,"customers"));
+        this.db.collection("settings").doc("main").onSnapshot(d=>{ if(d.exists){ this.settings={...DEFAULT_SETTINGS,...d.data()}; this.cache(); refreshAll(); } }, e=>showFbError(e,"settings"));
       }catch(e){ console.error(e); this.mode="local"; }
     }
     if(this.mode==="local" && !this.customers.length) seedCustomers();
@@ -438,7 +448,20 @@ const Store = {
     if(this.mode==="online") await this.db.collection("settings").doc("main").set(this.settings);
   }
 };
-function seedCustomers(){ SEED_CUSTOMERS.forEach(c=>Store.put("customers",{id:uid("c"),position:"",address:"",phone:"",email:"",tin:"",cc:"",...c,created:new Date().toISOString()})); }
+function showFbError(e,col){
+  console.error(e);
+  const b=$("fbBanner"); const code=(e&&e.code)||"";
+  let msg;
+  if(code==="permission-denied" || /insufficient permissions/i.test(e&&e.message||""))
+    msg=`<b>Firebase blocked the "${esc(col)}" collection (Missing or insufficient permissions).</b> Open Firebase console → Firestore Database → Rules and add the quotation lines shown in Settings, then click Publish. Nothing is being saved until this is fixed.`;
+  else if(code==="unavailable")
+    msg=`<b>Cannot reach Firebase.</b> Check the internet connection, then reload.`;
+  else if(code==="failed-precondition" || code==="not-found")
+    msg=`<b>Firestore database is not set up in this Firebase project.</b> Create it in Firebase console → Firestore Database. (${esc(code)})`;
+  else msg=`<b>Firebase error:</b> ${esc(code)} ${esc(e&&e.message||"")}`;
+  b.innerHTML=msg; b.classList.remove("hidden");
+}
+function seedCustomers(){ SEED_CUSTOMERS.forEach(c=>Store.put("customers",{id:uid("c"),position:"",address:"",phone:"",email:"",tin:"",cc:"",...c,created:new Date().toISOString()}).catch(e=>showFbError(e,"customers"))); }
 
 /* ---------------- lock ---------------- */
 let unlocked = sessionStorage.getItem("pemrq_unlocked")==="1";
@@ -588,16 +611,17 @@ $("edSave").onclick=async()=>{
   cur.statusDates = cur.statusDates||{}; if(!cur.statusDates[cur.status]) cur.statusDates[cur.status]=now;
   cur.updated=now; cur.totals=calc(cur); cur.customerName=custName(cur.customerId);
   try{ await Store.put("quotations",JSON.parse(JSON.stringify(cur))); toast("Saved "+cur.no); loadEditor(); refreshAll(); }
-  catch(e){ console.error(e); toast("Save failed — check connection"); }
+  catch(e){ showFbError(e,"quotations"); toast("Save failed: "+(e.code||e.message||"unknown error")); }
 };
 $("edDel").onclick=async()=>{ if(!cur.id||!unlocked) return; if(!confirm(`Delete quotation ${cur.no}? This cannot be undone.`)) return;
   await Store.del("quotations",cur.id); toast("Deleted"); refreshAll(); showTab("list"); };
 $("edDup").onclick=()=>{ if(!cur.id) return; const c=JSON.parse(JSON.stringify(cur)); Object.assign(c,{id:null,date:todayStr(),status:"Draft",statusDates:{},created:null,updated:null}); c.no=nextNo(c.date); cur=c; loadEditor(); toast("Duplicated — edit and save"); };
 $("edPrint").onclick=()=>{ readHeader(); printQuote(cur); };
+$("edPdf").onclick=()=>{ readHeader(); printQuote(cur,"pdf"); };
 $("newCustQuick").onclick=()=>openCust(null,true);
 
 /* ---------------- print ---------------- */
-function printQuote(q){
+function printQuote(q,mode){
   const s=Store.settings, c=calc(q), cu=Store.customers.find(x=>x.id===q.customerId)||{};
   const sec=(title,rows,start)=>{ if(!rows||!rows.filter(r=>r.desc||n2(r.price)).length) return {h:"",n:start};
     let h=`<tr class="sh"><td colspan="6">${title}</td></tr>`, n=start;
@@ -646,8 +670,48 @@ function printQuote(q){
    </div>
    <div class="ft">${esc(s.company)} · ${esc(s.division)} · Quotation ${esc(q.no)}</div>
   </div>`;
-  const old=document.title; document.title=q.no+" - "+(cu.name||"Quotation");
-  setTimeout(()=>{ window.print(); document.title=old; },100);
+  const fname=(q.no+" - "+(cu.name||"Quotation")).replace(/[\\/:*?"<>|]/g,"").replace(/\.+$/,"");
+  if(mode==="pdf") return downloadPdf(fname);
+  openPrintTab(fname);
+}
+function openPrintTab(fname){
+  const css=document.querySelector("style").textContent; const pqCss=css.slice(css.indexOf("/*PQ-START*/"));
+  const doc=`<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(fname)}</title><style>
+@page{size:A4 portrait;margin:12mm 12mm 14mm}
+body{margin:0;background:#e9e5df;font-family:Arial,Helvetica,sans-serif}
+.num{text-align:right;white-space:nowrap}
+.bar{position:sticky;top:0;background:#7A1F2B;color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:5}
+.bar b{flex:1;font-size:14px}
+.bar button{background:#C9A227;color:#3a2a00;border:none;border-radius:6px;padding:9px 16px;font-weight:bold;font-size:14px;cursor:pointer}
+.bar button.g{background:#fff;color:#7A1F2B}
+.sheet{background:#fff;width:210mm;max-width:100%;margin:16px auto;padding:12mm;box-shadow:0 2px 10px rgba(0,0,0,.2);box-sizing:border-box}
+@media print{ .bar{display:none} body{background:#fff} .sheet{margin:0;padding:0;box-shadow:none;width:auto} }
+${pqCss}</style></head><body>
+<div class="bar"><b>${esc(fname)}</b><button class="g" onclick="window.close()">Close</button><button onclick="window.print()">🖨 Print</button></div>
+<div class="sheet">${$("printArea").innerHTML}</div>
+<script>window.addEventListener("load",()=>setTimeout(()=>{try{window.print()}catch(e){}},400));<\/script>
+</body></html>`;
+  const w=window.open("","_blank");
+  if(!w){ toast("Pop-up blocked — allow pop-ups for this site, or use ⬇ PDF"); return; }
+  w.document.open(); w.document.write(doc); w.document.close();
+}
+function loadScript(src){ return new Promise((ok,no)=>{ if(document.querySelector(`script[src="${src}"]`)&&window.html2pdf) return ok();
+  const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("load failed")); document.head.appendChild(s); }); }
+async function downloadPdf(fname){
+  toast("Preparing PDF…");
+  try{ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"); }
+  catch(e){ return toast("Could not load the PDF tool — check internet, or use 🖨 Print"); }
+  const wrap=document.createElement("div");
+  wrap.style.cssText="position:fixed;left:-10000px;top:0;width:186mm;background:#fff";
+  wrap.innerHTML=$("printArea").innerHTML; document.body.appendChild(wrap);
+  try{
+    await html2pdf().set({margin:[12,12,12,12],filename:fname+".pdf",image:{type:"jpeg",quality:0.95},
+      html2canvas:{scale:2,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+      pagebreak:{mode:["css","legacy"],avoid:[".sig",".conf","tr"]}}).from(wrap.firstElementChild).save();
+    toast("PDF downloaded");
+  }catch(e){ console.error(e); toast("PDF failed: "+e.message); }
+  wrap.remove();
 }
 
 /* ---------------- dashboard ---------------- */
@@ -675,10 +739,11 @@ function listHTML(rows, compact){
   const note=q=>{ const exp=addDays(q.date,q.validity); if(q.es==="Draft") return "Not yet sent"; if(q.es==="Sent") return "Valid until "+fmtDate(exp); if(q.es==="Expired") return "Expired "+fmtDate(exp)+" — revalidate"; if(q.es==="Approved") return "Approved — open a JO"; return ""; };
   return `<table class="list"><tr><th>Quote No.</th><th>Date</th><th>Customer</th><th>Unit</th><th>Plate</th><th class="num">Total</th><th>Status</th>${compact?"<th>Action</th>":"<th></th>"}</tr>
    ${rows.map(q=>`<tr style="cursor:pointer" data-open="${esc(q.id)}"><td><b>${esc(q.no)}</b></td><td>${esc(q.date)}</td><td>${esc(custName(q.customerId))}</td><td>${esc(q.unit)}</td><td>${esc(q.plate)}</td><td class="num">${peso(q.t)}</td><td><span class="st st-${q.es}">${STATUS_LABEL[q.es]}</span></td>
-   <td>${compact?esc(note(q)):`<button class="btn ghost small" data-print="${esc(q.id)}">🖨</button>`}</td></tr>`).join("")}</table>`;
+   <td>${compact?esc(note(q)):`<span style="white-space:nowrap"><button class="btn ghost small" data-print="${esc(q.id)}" title="Print">🖨</button> <button class="btn ghost small" data-pdf="${esc(q.id)}" title="Download PDF">⬇</button></span>`}</td></tr>`).join("")}</table>`;
 }
 document.addEventListener("click",e=>{
   const p=e.target.closest("[data-print]"); if(p){ e.stopPropagation(); const q=Store.quotes.find(x=>x.id===p.dataset.print); if(q) printQuote(q); return; }
+  const d=e.target.closest("[data-pdf]"); if(d){ e.stopPropagation(); const q=Store.quotes.find(x=>x.id===d.dataset.pdf); if(q) printQuote(q,"pdf"); return; }
   const o=e.target.closest("[data-open]"); if(o) openQuote(o.dataset.open);
 });
 
