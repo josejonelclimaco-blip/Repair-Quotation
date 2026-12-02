@@ -111,6 +111,7 @@ table.list tr:hover td{background:#fbf8f2}
 .pq .box{border:1px solid #999;padding:6px 8px;margin:8px 0;font-size:10.5pt}
 .pq .it th{background:#7A1F2B;color:#fff;padding:5px;font-size:10pt;border:1px solid #7A1F2B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pq .it td{border:1px solid #bbb;padding:4px 5px;font-size:10.5pt;vertical-align:top}
+.pq .it .lh td{font-size:9pt;font-style:italic;color:#555;background:#faf7f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pq .it .sh td{background:#f3ece3;font-weight:bold;color:#7A1F2B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pq .tot{width:300px;margin-left:auto;margin-top:6px}
 .pq .tot td{padding:3px 6px;font-size:10.5pt}
@@ -515,11 +516,11 @@ const custName = id => (Store.customers.find(c=>c.id===id)||{}).name || "—";
 
 /* ---------------- editor ---------------- */
 let cur = null;
-const SECTIONS = {parts:{t:"t_parts",dl:"dlParts",unitDef:"pc"},labor:{t:"t_labor",dl:"dlLabor",unitDef:"lot"},other:{t:"t_other",dl:"dlOther",unitDef:"lot"}};
+const SECTIONS = {parts:{t:"t_parts",dl:"dlParts",unitDef:"pc"},labor:{t:"t_labor",dl:"dlLabor",unitDef:"hr"},other:{t:"t_other",dl:"dlOther",unitDef:"lot"}};
 function blankQuote(){
   const s=Store.settings, d=todayStr();
   return {id:null,no:nextNo(d),date:d,validity:s.validity,status:"Draft",customerId:"",attn:"",cc:"",unit:"",plate:"",odo:"",ref:"",
-    findings:"",scope:"",parts:[{desc:"",qty:1,unit:"pc",price:""}],labor:[{desc:"",qty:1,unit:"lot",price:""}],other:[],
+    findings:"",scope:"",parts:[{desc:"",qty:1,unit:"pc",price:""}],labor:[{desc:"",qty:"",unit:"hr",price:""}],other:[],
     discType:"amt",discount:0,vatMode:s.vatMode,terms:s.terms,notes:""};
 }
 function newQuote(){ cur=blankQuote(); loadEditor(); }
@@ -543,7 +544,29 @@ function loadEditor(){
   $("edMeta").textContent = q.id ? `Created ${q.created?new Date(q.created).toLocaleString():""} · Last saved ${q.updated?new Date(q.updated).toLocaleString():""}` : "Not saved yet";
   applyLock();
 }
+const PERSONNEL=["Joenito Jacob","Jae Vonne Erodias","Roberto Cruz Jr","Rommil Balijado","Robert Benitez","Ric Lawrence Alday",
+ "Aljohn Valderama","Daniel Vizconde","Ian Bautista","Bryan Sarmiento","Ferdinand Atayde","Lowe Remegio",
+ "Ruffy Maninding","John Francis Celosa","Aldrin Butuhan","Jerome Jose",
+ "Rex Naelgaz","Jeboy Erbite","Marlon Santos","Arturo Jacinto","Geram Rivera","Daniel Bernardo",
+ "Lord Bryan Solitario","Gerrymy Tantengco","Edver Montaya","Gary Caparas","Ranil Bilbao","Emanuel Lopez","Rey De Jose",
+ "Luisito Dela Cruz","Albert John Dayao","Dominador Esquivel","Lorenzo Espiritu","Christian Dela Cruz","Rodel Veralde"];
+function renderLabor(){
+  const rows=cur.labor;
+  let h=`<tr><th style="width:36px">#</th><th>Personnel</th><th style="width:120px">No. of hours</th><th style="width:140px">Rate per hour</th><th style="width:130px" class="num">Amount</th><th style="width:36px"></th></tr>`;
+  rows.forEach((r,i)=>{
+    h+=`<tr><td class="muted">${i+1}</td>
+      <td><input list="dlLabor" data-s="labor" data-i="${i}" data-f="desc" value="${esc(r.desc)}" placeholder="Name of personnel"></td>
+      <td><input type="number" step="0.01" min="0" data-s="labor" data-i="${i}" data-f="qty" value="${esc(r.qty)}" placeholder="hrs"></td>
+      <td><input type="number" step="0.01" min="0" data-s="labor" data-i="${i}" data-f="price" value="${esc(r.price)}" placeholder="₱ / hr"></td>
+      <td class="amt" id="amt_labor_${i}">${num(n2(r.qty)*n2(r.price))}</td>
+      <td><button class="btn danger small rowDel" data-s="labor" data-i="${i}" title="Remove">✕</button></td></tr>`;
+  });
+  if(!rows.length) h+=`<tr><td colspan="6" class="muted" style="padding:8px">No personnel added.</td></tr>`;
+  else h+=`<tr><td></td><td class="muted" style="text-align:right;padding-right:8px">Total</td><td style="padding-left:8px;font-weight:bold">${num(rows.reduce((a,r)=>a+n2(r.qty),0))} hrs</td><td></td><td class="amt" id="laborTot">${num(rows.reduce((a,r)=>a+n2(r.qty)*n2(r.price),0))}</td><td></td></tr>`;
+  $("t_labor").innerHTML=h;
+}
 function renderItems(sec){
+  if(sec==="labor") return renderLabor();
   const S=SECTIONS[sec], rows=cur[sec];
   let h=`<tr><th style="width:36px">#</th><th>Description</th><th style="width:80px">Qty</th><th style="width:80px">Unit</th><th style="width:120px">Unit price</th><th style="width:120px" class="num">Amount</th><th style="width:36px"></th></tr>`;
   rows.forEach((r,i)=>{
@@ -558,16 +581,17 @@ function renderItems(sec){
   if(!rows.length) h+=`<tr><td colspan="7" class="muted" style="padding:8px">No items.</td></tr>`;
   $(S.t).innerHTML=h;
 }
-document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{ const s=b.dataset.add; cur[s].push({desc:"",qty:1,unit:SECTIONS[s].unitDef,price:""}); renderItems(s); applyLock(); renderTotals(); });
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{ const s=b.dataset.add; cur[s].push({desc:"",qty:s==="labor"?"":1,unit:SECTIONS[s].unitDef,price:""}); renderItems(s); applyLock(); renderTotals(); });
 document.addEventListener("input",e=>{
   const el=e.target; if(!el.dataset.s || !cur) return;
   const s=el.dataset.s,i=+el.dataset.i,f=el.dataset.f; cur[s][i][f]=el.value;
   if(f==="desc"){ // autofill price/unit from past quotes
     const hit = priceBook[s] && priceBook[s][el.value.trim().toLowerCase()];
     if(hit && !n2(cur[s][i].price)){ cur[s][i].price=hit.price; cur[s][i].unit=hit.unit||cur[s][i].unit;
-      const tr=el.closest("tr"); tr.querySelector('[data-f="price"]').value=hit.price; tr.querySelector('[data-f="unit"]').value=cur[s][i].unit; }
+      const tr=el.closest("tr"); tr.querySelector('[data-f="price"]').value=hit.price; const u=tr.querySelector('[data-f="unit"]'); if(u) u.value=cur[s][i].unit; }
   }
   const a=$(`amt_${s}_${i}`); if(a) a.textContent=num(n2(cur[s][i].qty)*n2(cur[s][i].price));
+  if(s==="labor" && f!=="desc" && $("laborTot")){ const L=cur.labor; $("laborTot").textContent=num(L.reduce((x,r)=>x+n2(r.qty)*n2(r.price),0)); $("laborTot").previousElementSibling.previousElementSibling.textContent=num(L.reduce((x,r)=>x+n2(r.qty),0))+" hrs"; }
   renderTotals();
 });
 document.addEventListener("click",e=>{ const b=e.target.closest(".rowDel"); if(!b||b.disabled) return; cur[b.dataset.s].splice(+b.dataset.i,1); renderItems(b.dataset.s); applyLock(); renderTotals(); });
@@ -577,6 +601,7 @@ function buildDatalists(){
   Store.quotes.slice().sort((a,b)=>(a.updated||"").localeCompare(b.updated||"")).forEach(q=>Object.keys(priceBook).forEach(s=>(q[s]||[]).forEach(r=>{
     const k=(r.desc||"").trim(); if(k && n2(r.price)) priceBook[s][k.toLowerCase()]={desc:k,price:r.price,unit:r.unit}; })));
   Object.keys(SECTIONS).forEach(s=>$(SECTIONS[s].dl).innerHTML=Object.values(priceBook[s]).map(v=>`<option value="${esc(v.desc)}">${esc(peso(v.price))} / ${esc(v.unit||"")}</option>`).join(""));
+  $("dlLabor").innerHTML+=PERSONNEL.filter(n=>!priceBook.labor[n.toLowerCase()]).map(n=>`<option value="${esc(n)}"></option>`).join("");
 }
 function readHeader(){
   Object.assign(cur,{no:$("q_no").value.trim(),date:$("q_date").value,validity:n2($("q_valid").value),status:$("q_status").value,customerId:$("q_cust").value,
@@ -625,7 +650,11 @@ function printQuote(q,mode){
     let h=`<tr class="sh"><td colspan="6">${title}</td></tr>`, n=start;
     rows.filter(r=>r.desc||n2(r.price)).forEach(r=>{ n++; h+=`<tr><td style="text-align:center">${n}</td><td>${esc(r.desc)}</td><td style="text-align:center">${esc(r.qty)}</td><td style="text-align:center">${esc(r.unit)}</td><td class="num">${num(r.price)}</td><td class="num">${num(n2(r.qty)*n2(r.price))}</td></tr>`; });
     return {h,n}; };
-  const a=sec("PARTS & MATERIALS",q.parts,0), b=sec("LABOR",q.labor,a.n), o=sec("OTHER CHARGES",q.other,b.n);
+  const laborSec=(rows,start)=>{ const R=(rows||[]).filter(r=>r.desc||n2(r.price)); if(!R.length) return {h:"",n:start};
+    let h=`<tr class="sh"><td colspan="6">LABOR</td></tr><tr class="lh"><td></td><td>Personnel</td><td style="text-align:center">No. of hrs</td><td></td><td class="num">Rate / hr</td><td class="num">Amount</td></tr>`, n=start;
+    R.forEach(r=>{ n++; h+=`<tr><td style="text-align:center">${n}</td><td>${esc(r.desc)}</td><td style="text-align:center">${esc(r.qty)}</td><td style="text-align:center">${esc(!r.unit||r.unit==="hr"?"hrs":r.unit)}</td><td class="num">${num(r.price)}</td><td class="num">${num(n2(r.qty)*n2(r.price))}</td></tr>`; });
+    return {h,n}; };
+  const a=sec("PARTS & MATERIALS",q.parts,0), b=laborSec(q.labor,a.n), o=sec("OTHER CHARGES",q.other,b.n);
   const terms=(q.terms||"").split("\n").map(t=>t.trim()).filter(Boolean);
   let tot=`<tr><td>Gross amount</td><td class="num">${num(c.gross)}</td></tr>`;
   if(c.disc) tot+=`<tr><td>Less: discount${q.discType==="pct"?" ("+n2(q.discount)+"%)":""}</td><td class="num">(${num(c.disc)})</td></tr>`;
