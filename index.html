@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -86,6 +86,20 @@ table.list tr:hover td{background:#fbf8f2}
 .bar{height:10px;background:#eee;border-radius:5px;overflow:hidden}
 .bar>span{display:block;height:100%;background:var(--gold)}
 .hidden{display:none!important}
+.sgn{border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:8px;padding:12px;margin-top:16px;background:#fbfdfb}
+.sgn h3{margin:0;font-size:14px;color:var(--maroon)}
+.fgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.ft{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;position:relative}
+.ft .th{height:130px;display:flex;align-items:center;justify-content:center;background:#f3efe9;cursor:pointer;overflow:hidden}
+.ft .th img{width:100%;height:100%;object-fit:cover}
+.ft .th .pdf{font-size:40px}
+.ft .cp{padding:5px 7px;font-size:11px;line-height:1.35;word-break:break-word}
+.ft .x{position:absolute;top:4px;right:4px;background:rgba(183,28,28,.9);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:12px}
+.sgbadge{display:inline-block;margin-left:4px;font-size:11px;color:var(--ok);font-weight:bold;white-space:nowrap}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:70;flex-direction:column;gap:8px;padding:12px}
+.lightbox.show{display:flex}
+.lightbox img{max-width:100%;max-height:82vh;border-radius:4px;background:#fff}
+.lightbox .t{color:#fff;font-size:13px;text-align:center}
 .view-only input,.view-only select,.view-only textarea{background:#f7f5f2}
 
 /* ---------- PRINT ---------- */
@@ -245,6 +259,15 @@ table.list tr:hover td{background:#fbf8f2}
         </div>
         <div class="totals" id="totalsBox"></div>
       </div>
+      <div class="sgn" id="sgnBox">
+        <div class="row" style="justify-content:space-between">
+          <h3>✍ Signed conforme</h3>
+          <label class="btn gold small" id="sgnAddLbl" style="margin:0;color:#3a2a00">📎 Attach signed copy<input type="file" id="sgnFile" accept="image/*,application/pdf" multiple class="hidden"></label>
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:4px" id="sgnHint">Attach a photo or scan of the quotation signed by the customer in the Conforme block. Photos are compressed automatically. PDF up to 650 KB.</div>
+        <div id="sgnStatus" class="muted" style="font-size:12px;margin-top:6px"></div>
+        <div class="fgal" id="sgnGal"></div>
+      </div>
       <div class="muted" id="edMeta" style="margin-top:10px;font-size:12px"></div>
     </div>
   </section>
@@ -293,10 +316,11 @@ table.list tr:hover td{background:#fbf8f2}
     </div>
     <div class="card">
       <h2>Firebase rules for this system</h2>
-      <div class="muted" style="margin-bottom:6px">In Firebase console → Firestore Database → Rules, paste these three lines inside <code>match /databases/{database}/documents { … }</code>, beside your existing <code>externalRepairs</code> rule, then click <b>Publish</b>.</div>
+      <div class="muted" style="margin-bottom:6px">In Firebase console → Firestore Database → Rules, paste these four lines inside <code>match /databases/{database}/documents { … }</code>, beside your existing <code>externalRepairs</code> rule, then click <b>Publish</b>.</div>
       <pre style="background:#f7f3ec;border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:12px">match /quotations/{doc} { allow read, write: if true; }
 match /customers/{doc}  { allow read, write: if true; }
-match /settings/{doc}   { allow read, write: if true; }</pre>
+match /settings/{doc}   { allow read, write: if true; }
+match /quotationFiles/{doc} { allow read, write: if true; }</pre>
     </div>
   </section>
 </main>
@@ -328,6 +352,8 @@ match /settings/{doc}   { allow read, write: if true; }</pre>
   </div>
 </div></div>
 
+<div class="lightbox" id="lightbox"><img id="lbImg" alt=""><div class="t" id="lbTxt"></div>
+  <div class="row"><a class="btn small gold" id="lbDl" download>⬇ Download</a><button class="btn small ghost" id="lbClose">Close</button></div></div>
 <div class="toast" id="toast"></div>
 <div id="printArea"></div>
 
@@ -473,6 +499,7 @@ function applyLock(){
   ["edSave","edDel","edDup","addCust","saveSet","newCustQuick"].forEach(id=>$(id).disabled=!unlocked);
   document.querySelectorAll("[data-add],.rowDel").forEach(b=>b.disabled=!unlocked);
   $("editorCard").classList.toggle("view-only",!unlocked);
+  if(cur && typeof renderSigned==="function") renderSigned((cur.signed||[]).some(m=>!fileCache[m.id]));
 }
 $("lockBtn").onclick=()=>{ if(unlocked){ unlocked=false; sessionStorage.removeItem("pemrq_unlocked"); applyLock(); } else { $("pinInp").value=""; $("pinModal").classList.add("show"); setTimeout(()=>$("pinInp").focus(),50); } };
 $("pinOk").onclick=()=>{ if($("pinInp").value===EDIT_PIN){ unlocked=true; sessionStorage.setItem("pemrq_unlocked","1"); $("pinModal").classList.remove("show"); applyLock(); toast("Editing unlocked"); } else toast("Wrong PIN"); };
@@ -541,6 +568,7 @@ function loadEditor(){
   Object.keys(SECTIONS).forEach(renderItems);
   buildDatalists(); renderTotals();
   $("edDel").classList.toggle("hidden",!q.id); $("edDup").classList.toggle("hidden",!q.id);
+  renderSigned(true); loadSigned();
   $("edMeta").textContent = q.id ? `Created ${q.created?new Date(q.created).toLocaleString():""} · Last saved ${q.updated?new Date(q.updated).toLocaleString():""}` : "Not saved yet";
   applyLock();
 }
@@ -637,8 +665,8 @@ $("edSave").onclick=async()=>{
   catch(e){ showFbError(e,"quotations"); toast("Save failed: "+(e.code||e.message||"unknown error")); }
 };
 $("edDel").onclick=async()=>{ if(!cur.id||!unlocked) return; if(!confirm(`Delete quotation ${cur.no}? This cannot be undone.`)) return;
-  await Store.del("quotations",cur.id); toast("Deleted"); refreshAll(); showTab("list"); };
-$("edDup").onclick=()=>{ if(!cur.id) return; const c=JSON.parse(JSON.stringify(cur)); Object.assign(c,{id:null,date:todayStr(),status:"Draft",statusDates:{},created:null,updated:null}); c.no=nextNo(c.date); cur=c; loadEditor(); toast("Duplicated — edit and save"); };
+  try{ await deleteFilesOf(cur); await Store.del("quotations",cur.id); toast("Deleted"); refreshAll(); showTab("list"); }catch(e){ showFbError(e,"quotations"); } };
+$("edDup").onclick=()=>{ if(!cur.id) return; const c=JSON.parse(JSON.stringify(cur)); Object.assign(c,{id:null,date:todayStr(),status:"Draft",statusDates:{},created:null,updated:null,signed:[]}); c.no=nextNo(c.date); cur=c; loadEditor(); toast("Duplicated — edit and save"); };
 $("edPrint").onclick=()=>{ readHeader(); printQuote(cur); };
 $("edPdf").onclick=()=>{ readHeader(); printQuote(cur,"pdf"); };
 $("newCustQuick").onclick=()=>openCust(null,true);
@@ -739,6 +767,99 @@ async function downloadPdf(fname){
   wrap.remove();
 }
 
+/* ---------------- signed conforme attachments ---------------- */
+const FILE_COL="quotationFiles";
+const fileCache={};
+function lsFile(id,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem("pemrq_file_"+id)||"null");
+  if(v===null) localStorage.removeItem("pemrq_file_"+id); else localStorage.setItem("pemrq_file_"+id,JSON.stringify(v)); return true; }catch(e){ return false; } }
+async function loadSigned(){
+  if(!cur||!cur.id) return; const qid=cur.id;
+  const need=(cur.signed||[]).filter(m=>!fileCache[m.id]); if(!need.length) return;
+  try{
+    if(Store.mode==="online"){ const snap=await Store.db.collection(FILE_COL).where("quoteId","==",qid).get(); snap.docs.forEach(d=>fileCache[d.id]=d.data()); }
+    else need.forEach(m=>{ const v=lsFile(m.id); if(v) fileCache[m.id]=v; });
+  }catch(e){ showFbError(e,FILE_COL); }
+  if(cur&&cur.id===qid) renderSigned(false);
+}
+function renderSigned(loading){
+  const saved=!!(cur&&cur.id), list=(cur&&cur.signed)||[];
+  $("sgnAddLbl").classList.toggle("hidden",!saved||!unlocked);
+  $("sgnHint").textContent = !saved ? "Save the quotation first, then attach the signed copy here." : "Attach a photo or scan of the quotation signed by the customer in the Conforme block. Photos are compressed automatically. PDF up to 650 KB.";
+  $("sgnStatus").textContent = !saved ? "" : list.length ? (loading?"Loading… ":"")+list.length+" file(s) attached" : "No signed copy attached yet.";
+  $("sgnGal").innerHTML=list.map(m=>{ const f=fileCache[m.id]; const isPdf=m.type==="application/pdf";
+    const th = isPdf ? `<span class="pdf">📄</span>` : f ? `<img src="${f.data}" alt="">` : `<span class="muted">${loading?"…":"not found"}</span>`;
+    return `<div class="ft"><div class="th" data-fview="${esc(m.id)}">${th}</div>${unlocked?`<button class="x" data-fdel="${esc(m.id)}" title="Remove">✕</button>`:""}
+      <div class="cp"><b>${esc(m.name||"")}</b><div class="muted">${m.created?new Date(m.created).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}):""}${m.size?" · "+Math.round(m.size/1024)+" KB":""}</div></div></div>`; }).join("");
+}
+function compressImg(file){
+  return new Promise((ok,no)=>{ const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); let max=1800, q=0.8, out="";
+      for(let t=0;t<7;t++){ const sc=Math.min(1,max/Math.max(img.width,img.height)), w=Math.round(img.width*sc), h=Math.round(img.height*sc);
+        const c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
+        out=c.toDataURL("image/jpeg",q); if(out.length<=700000) return ok(out); max=Math.round(max*0.85); q=Math.max(0.55,q-0.06); }
+      out.length<=900000 ? ok(out) : no(new Error("Image too large even after compression")); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); no(new Error("Not a readable image")); }; img.src=url; });
+}
+const readDataURL=f=>new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>no(r.error); r.readAsDataURL(f); });
+$("sgnFile").onchange=async e=>{
+  const files=[...e.target.files]; e.target.value=""; if(!files.length||!cur||!cur.id||!unlocked) return;
+  let done=0;
+  for(const f of files){
+    $("sgnStatus").textContent=`Uploading ${done+1} of ${files.length}…`;
+    try{
+      const isPdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name);
+      if(!isPdf && !f.type.startsWith("image/")) throw new Error(f.name+" is not an image or PDF");
+      if(isPdf && f.size>650*1024) throw new Error(f.name+" is "+Math.round(f.size/1024)+" KB — PDF must be 650 KB or less (or attach a photo instead)");
+      const data = isPdf ? await readDataURL(f) : await compressImg(f);
+      const id=uid("f"), created=new Date().toISOString(), type=isPdf?"application/pdf":"image/jpeg";
+      const name=(f.name||"signed").replace(/\.[^.]+$/,"")+(isPdf?".pdf":".jpg"), size=Math.round(data.length*0.75);
+      const doc={id,quoteId:cur.id,quoteNo:cur.no,name,type,size,data,created};
+      if(Store.mode==="online") await Store.db.collection(FILE_COL).doc(id).set(doc);
+      else if(!lsFile(id,doc)) throw new Error("Browser storage is full (Local mode)");
+      fileCache[id]=doc;
+      const meta={id,name,type,size,created};
+      const stored=Store.quotes.find(x=>x.id===cur.id);
+      const nq={...(stored||cur),signed:[...((stored||cur).signed||[]),meta],updated:created};
+      await Store.put("quotations",JSON.parse(JSON.stringify(nq)));
+      cur.signed=nq.signed; done++; renderSigned(false);
+    }catch(err){ console.error(err); if(err.code) showFbError(err,FILE_COL); toast("Attach failed: "+(err.code||err.message)); break; }
+  }
+  renderSigned(false); refreshAll();
+  if(done){ toast(done+" file(s) attached");
+    const st=(Store.quotes.find(x=>x.id===cur.id)||cur).status;
+    if(["Draft","Sent"].includes(st) && confirm("Signed conforme attached. Mark quotation "+cur.no+" as Approved?")){
+      const now=new Date().toISOString(), stored=Store.quotes.find(x=>x.id===cur.id)||cur;
+      const nq={...stored,status:"Approved",statusDates:{...(stored.statusDates||{}),Approved:(stored.statusDates||{}).Approved||now},updated:now};
+      try{ await Store.put("quotations",JSON.parse(JSON.stringify(nq))); cur.status="Approved"; cur.statusDates=nq.statusDates; $("q_status").value="Approved"; refreshAll(); toast(cur.no+" marked Approved"); }
+      catch(err){ showFbError(err,"quotations"); }
+    }
+  }
+};
+document.addEventListener("click",async e=>{
+  const d=e.target.closest("[data-fdel]"); if(!d||!unlocked||!cur) return;
+  const m=(cur.signed||[]).find(x=>x.id===d.dataset.fdel); if(!m||!confirm("Remove "+(m.name||"this file")+"?")) return;
+  try{
+    if(Store.mode==="online") await Store.db.collection(FILE_COL).doc(m.id).delete(); else lsFile(m.id,null);
+    delete fileCache[m.id];
+    const stored=Store.quotes.find(x=>x.id===cur.id)||cur;
+    const nq={...stored,signed:(stored.signed||[]).filter(x=>x.id!==m.id),updated:new Date().toISOString()};
+    await Store.put("quotations",JSON.parse(JSON.stringify(nq))); cur.signed=nq.signed; renderSigned(false); refreshAll(); toast("File removed");
+  }catch(err){ showFbError(err,FILE_COL); }
+});
+function dataUrlToBlobUrl(d){ const [h,b]=d.split(","); const mime=h.match(/data:([^;]+)/)[1]; const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return URL.createObjectURL(new Blob([u],{type:mime})); }
+document.addEventListener("click",e=>{
+  const v=e.target.closest("[data-fview]"); if(!v||!cur) return;
+  const m=(cur.signed||[]).find(x=>x.id===v.dataset.fview), f=fileCache[v.dataset.fview]; if(!m||!f) return toast("File still loading");
+  if(m.type==="application/pdf"){ const u=dataUrlToBlobUrl(f.data); const w=window.open(u,"_blank");
+    if(!w){ const a=document.createElement("a"); a.href=u; a.download=m.name; a.click(); } return; }
+  $("lbImg").src=f.data; $("lbTxt").textContent=cur.no+" · "+(m.name||"");
+  $("lbDl").href=f.data; $("lbDl").download=(cur.no+" - signed - "+(m.name||"copy.jpg")).replace(/[\\/:*?"<>|]/g,"");
+  $("lightbox").classList.add("show");
+});
+$("lbClose").onclick=()=>$("lightbox").classList.remove("show");
+$("lightbox").onclick=e=>{ if(e.target.id==="lightbox") $("lightbox").classList.remove("show"); };
+async function deleteFilesOf(q){ for(const m of (q.signed||[])){ if(Store.mode==="online") await Store.db.collection(FILE_COL).doc(m.id).delete(); else lsFile(m.id,null); delete fileCache[m.id]; } }
+
 /* ---------------- dashboard ---------------- */
 function renderDash(){
   const qs=Store.quotes, all=qs.map(q=>({...q,es:effStatus(q),t:calc(q).total}));
@@ -761,9 +882,9 @@ function renderDash(){
   $("followUp").innerHTML= fu.length ? listHTML(fu, true) : `<div class="muted">Nothing to follow up. Drafts, sent, expired and approved-but-not-converted quotes show here.</div>`;
 }
 function listHTML(rows, compact){
-  const note=q=>{ const exp=addDays(q.date,q.validity); if(q.es==="Draft") return "Not yet sent"; if(q.es==="Sent") return "Valid until "+fmtDate(exp); if(q.es==="Expired") return "Expired "+fmtDate(exp)+" — revalidate"; if(q.es==="Approved") return "Approved — open a JO"; return ""; };
+  const note=q=>{ const exp=addDays(q.date,q.validity); if(q.es==="Draft") return "Not yet sent"; if(q.es==="Sent") return "Valid until "+fmtDate(exp); if(q.es==="Expired") return "Expired "+fmtDate(exp)+" — revalidate"; if(q.es==="Approved") return (q.signed||[]).length ? "Approved — open a JO" : "Approved — attach signed conforme"; return ""; };
   return `<table class="list"><tr><th>Quote No.</th><th>Date</th><th>Customer</th><th>Unit</th><th>Plate</th><th class="num">Total</th><th>Status</th>${compact?"<th>Action</th>":"<th></th>"}</tr>
-   ${rows.map(q=>`<tr style="cursor:pointer" data-open="${esc(q.id)}"><td><b>${esc(q.no)}</b></td><td>${esc(q.date)}</td><td>${esc(custName(q.customerId))}</td><td>${esc(q.unit)}</td><td>${esc(q.plate)}</td><td class="num">${peso(q.t)}</td><td><span class="st st-${q.es}">${STATUS_LABEL[q.es]}</span></td>
+   ${rows.map(q=>`<tr style="cursor:pointer" data-open="${esc(q.id)}"><td><b>${esc(q.no)}</b></td><td>${esc(q.date)}</td><td>${esc(custName(q.customerId))}</td><td>${esc(q.unit)}</td><td>${esc(q.plate)}</td><td class="num">${peso(q.t)}</td><td><span class="st st-${q.es}">${STATUS_LABEL[q.es]}</span>${(q.signed||[]).length?`<span class="sgbadge" title="Signed conforme attached">✍ Signed</span>`:""}</td>
    <td>${compact?esc(note(q)):`<span style="white-space:nowrap"><button class="btn ghost small" data-print="${esc(q.id)}" title="Print">🖨</button> <button class="btn ghost small" data-pdf="${esc(q.id)}" title="Download PDF">⬇</button></span>`}</td></tr>`).join("")}</table>`;
 }
 document.addEventListener("click",e=>{
